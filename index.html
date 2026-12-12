@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BPlusStudio — Live SQL Engine &amp; B+ Tree Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="bp-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="bp-glyph" aria-hidden="true">B+</span>
+        <div>
+          <h1>BPLUS STUDIO</h1>
+          <p>Motor SQL Propio (Lexer/Parser AST) + Árbol B+ en Tiempo Real</p>
+        </div>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="stat">
+          <span>Registros</span>
+          <strong id="stat-records">0</strong>
+        </div>
+        <div class="stat">
+          <span>Altura Árbol</span>
+          <strong id="stat-height">1</strong>
+        </div>
+        <div class="stat">
+          <span>Nodos</span>
+          <strong id="stat-nodes">1</strong>
+        </div>
+        <div class="stat">
+          <span>Última Búsqueda</span>
+          <strong id="stat-jumps" class="accent-text">—</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- Consola SQL Real -->
+    <section class="card sql-card" aria-label="Consola SQL interactiva">
+      <div class="sql-head">
+        <div class="sql-title-wrap">
+          <h2>Consola SQL en Vivo</h2>
+          <span class="mini-note">Usa ↑/↓ para historial</span>
+        </div>
+        <div class="sql-chips">
+          <button type="button" class="sql-chip" data-sql="INSERT INTO users VALUES (42, 'Jesús', 'Architect');">INSERT</button>
+          <button type="button" class="sql-chip" data-sql="SELECT * FROM users WHERE id = 32;">SELECT =</button>
+          <button type="button" class="sql-chip" data-sql="SELECT * FROM users WHERE id BETWEEN 15 AND 55;">BETWEEN</button>
+          <button type="button" class="sql-chip" data-sql="DELETE FROM users WHERE id = 32;">DELETE</button>
+          <button type="button" class="sql-chip" data-sql="SELECT * FROM users;">SELECT *</button>
+        </div>
+      </div>
+
+      <form id="sql-form" class="sql-form">
+        <span class="sql-prompt" aria-hidden="true">sql&gt;</span>
+        <input
+          id="sql-input"
+          type="text"
+          value="SELECT * FROM users WHERE id BETWEEN 15 AND 55;"
+          placeholder="Escribe SQL real (ej. INSERT INTO users VALUES (77, 'Elena', 'AI');)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="btn-run-sql" class="btn btn-primary" type="submit">Ejecutar SQL</button>
+      </form>
+
+      <div id="sql-output" class="sql-output">Listo para compilar consultas SQL sobre el índice B+.</div>
+    </section>
+
+    <!-- Panel rápido de botones -->
+    <section class="card controls-grid" aria-label="Operaciones rápidas del Árbol B+">
+      <form id="insert-form" class="op-group">
+        <span class="op-label">Inserción Rápida</span>
+        <div class="op-row">
+          <input id="input-key" type="number" min="1" max="999" placeholder="ID (1-999)" required />
+          <input id="input-name" type="text" maxlength="16" placeholder="Nombre" />
+          <input id="input-role" type="text" maxlength="14" placeholder="Rol" />
+          <button id="btn-insert" class="btn btn-secondary" type="submit">Insertar</button>
+        </div>
+      </form>
+
+      <div class="op-group">
+        <span class="op-label">Buscar / Eliminar</span>
+        <div class="op-row">
+          <input id="input-search" type="number" min="1" max="999" placeholder="ID" />
+          <button id="btn-search" class="btn btn-secondary" type="button">Buscar</button>
+          <button id="btn-delete" class="btn btn-danger" type="button">Eliminar</button>
+        </div>
+      </div>
+
+      <div class="op-group">
+        <span class="op-label">Rango (Hojas enlazadas)</span>
+        <div class="op-row">
+          <input id="input-min" type="number" min="1" max="999" placeholder="Min" />
+          <input id="input-max" type="number" min="1" max="999" placeholder="Max" />
+          <button id="btn-range" class="btn btn-secondary" type="button">Rango</button>
+        </div>
+      </div>
+
+      <div class="op-group">
+        <span class="op-label">Orden y Semilla</span>
+        <div class="op-row">
+          <select id="order-select" class="select-ctrl" title="Orden del árbol B+">
+            <option value="3">Orden 3 (Máx 2)</option>
+            <option value="4" selected>Orden 4 (Máx 3)</option>
+            <option value="5">Orden 5 (Máx 4)</option>
+          </select>
+          <button id="btn-seed" class="btn btn-secondary" type="button">+8 Datos</button>
+          <button id="btn-clear" class="btn btn-ghost" type="button">Vaciar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visor principal del Árbol B+ + Tabla de resultados -->
+    <main class="main-split">
+      <section class="card stage-card" aria-label="Diagrama animado del Árbol B+">
+        <div class="stage-head">
+          <h2>Radiografía del Árbol B+</h2>
+          <span id="trace-log" class="trace-pill">Ejecuta una consulta SQL o inserta registros</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="tree-canvas"></canvas>
+        </div>
+        <div class="legend">
+          <span><i class="dot dot-internal"></i> Nodo Índice (Guía)</span>
+          <span><i class="dot dot-leaf"></i> Nodo Hoja (Datos reales)</span>
+          <span><i class="dot dot-trace"></i> Ruta de búsqueda O(log n)</span>
+          <span><i class="dot dot-next"></i> Puntero secuencial entre hojas (next)</span>
+        </div>
+      </section>
+
+      <aside class="card table-card" aria-label="Registros almacenados">
+        <div class="stage-head">
+          <h2>Datos / Resultado SQL</h2>
+          <span class="mini-note">Ordenados por ID</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Rol</th>
+              </tr>
+            </thead>
+            <tbody id="records-body"></tbody>
+          </table>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
